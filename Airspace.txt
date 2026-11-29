@@ -1,0 +1,28 @@
+# MayDay-404 airspace network
+# SECTOR|<name>
+# CORRIDOR|<from>|<to>|<travel time in ticks>
+# Corridors are two-way. Names are not case sensitive.
+
+SECTOR|Control Tower
+SECTOR|Air Segment (North)
+SECTOR|Syntax Sector (West)
+SECTOR|Cache Fly (East)
+SECTOR|Alpha Tree (South)
+SECTOR|Restricted Zone
+SECTOR|Holding Pattern Delta
+SECTOR|Runway 12
+SECTOR|Runway 04
+SECTOR|Runway 17
+SECTOR|Runway 09
+
+CORRIDOR|Control Tower|Runway 12|2
+CORRIDOR|Control Tower|Air Segment (North)|2
+CORRIDOR|Control Tower|Syntax Sector (West)|2
+CORRIDOR|Control Tower|Holding Pattern Delta|1
+CORRIDOR|Air Segment (North)|Runway 04|1
+CORRIDOR|Air Segment (North)|Cache Fly (East)|1
+CORRIDOR|Cache Fly (East)|Runway 09|1
+CORRIDOR|Syntax Sector (West)|Runway 17|1
+CORRIDOR|Syntax Sector (West)|Alpha Tree (South)|2
+CORRIDOR|Holding Pattern Delta|Alpha Tree (South)|3
+CORRIDOR|Alpha Tree (South)|Restricted Zone|2
