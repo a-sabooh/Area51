@@ -1,3 +1,4 @@
+#pragma once
 // ============================================================
 // Types.h  -  MayDay-404 SHARED CONTRACT
 // Agreed by all 3 members on Day 1. DO NOT edit alone.
@@ -10,38 +11,38 @@
 #include <string>   // TODO: confirm with instructor that std::string is allowed
 
 // ---------------- Game constants ----------------
-const int MAX_TICKS            = 30;
-const int ACTIONS_PER_TURN     = 2;
-const int START_CREDIBILITY    = 100;
-const int MAX_CREDIBILITY      = 200;
-const int HASH_TABLE_SIZE      = 101;   // prime
-const int MAX_SECTORS          = 20;
-const int MAX_ROUTE_LEN        = 20;
-const int MAX_EVENTS_PER_TICK  = 32;
+const int MAX_TICKS = 30;
+const int ACTIONS_PER_TURN = 2;
+const int START_CREDIBILITY = 100;
+const int MAX_CREDIBILITY = 200;
+const int HASH_TABLE_SIZE = 101;   // prime
+const int MAX_SECTORS = 20;
+const int MAX_ROUTE_LEN = 20;
+const int MAX_EVENTS_PER_TICK = 32;
 
 // Credibility rewards / penalties (manual section 7.2)
-const int CRED_LAND            = 2;
-const int CRED_HIJACK_COUNTER  = 20;
-const int CRED_CYBER_COUNTER   = 15;
-const int CRED_WAR_COUNTER     = 30;
-const int CRED_MISSING_FOUND   = 20;
-const int PEN_WRONG_COMMAND    = -5;    // -10 when tower is degraded
-const int PEN_HIJACK_FAIL      = -20;
-const int PEN_CYBER_FAIL       = -15;
-const int PEN_BAD_RUNWAY       = -10;   // emergency on runway 04 or 17
-const int PEN_CRASH            = -50;
+const int CRED_LAND = 2;
+const int CRED_HIJACK_COUNTER = 20;
+const int CRED_CYBER_COUNTER = 15;
+const int CRED_WAR_COUNTER = 30;
+const int CRED_MISSING_FOUND = 20;
+const int PEN_WRONG_COMMAND = -5;    // -10 when tower is degraded
+const int PEN_HIJACK_FAIL = -20;
+const int PEN_CYBER_FAIL = -15;
+const int PEN_BAD_RUNWAY = -10;   // emergency on runway 04 or 17
+const int PEN_CRASH = -50;
 
 // ---------------- Priority levels (1 = most urgent) ----------------
 enum PriorityLevel {
-    PRI_WAR        = 1,
-    PRI_HIJACK     = 2,
-    PRI_CYBER      = 3,
-    PRI_MISSING    = 4,
-    PRI_FUEL       = 5,
-    PRI_MEDICAL    = 6,
-    PRI_WEATHER    = 7,
+    PRI_WAR = 1,
+    PRI_HIJACK = 2,
+    PRI_CYBER = 3,
+    PRI_MISSING = 4,
+    PRI_FUEL = 5,
+    PRI_MEDICAL = 6,
+    PRI_WEATHER = 7,
     PRI_MECHANICAL = 8,
-    PRI_NORMAL     = 9
+    PRI_NORMAL = 9
 };
 
 // ---------------- Flight status ----------------
