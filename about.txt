@@ -1,0 +1,14 @@
+MayDay-404 - Real-Time Console Aviation Simulator
+Course : CL2001 Data Structures, BCS 3 - Fall 2026
+Campus : FAST-NUCES Faisalabad-Chiniot
+
+You are the Chief Routing Officer (CRO) of BlackBox airline during an
+island-wide air emergency over BitLand. Land flights, counter hijacks,
+cyber attacks and war events, find missing flights, and survive 30 ticks.
+
+Team:
+  Member 1 - Registry, hash table, BST, AVL, flight lifecycle
+  Member 2 - Landing queue/heap, command history + undo, game UI, leaderboard
+  Member 3 - Airspace graph, BFS/DFS, Dijkstra, MST, threat events
+
+Every system in the game is built from scratch (no STL containers).
