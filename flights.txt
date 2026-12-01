@@ -1,7 +1,6 @@
-Callsign|Type|Airline|From|To|Passengers|Fuel|CurrentSector|AssignedRunway|Priority|ArrivalTick
-BB-876|Airbus A320neo|BlackBox|NullVoid|Hakuna|165|15|Air Segment (North)|Runway 04|9|0
-BB-437|Viking DHC-8|BlackBox|BitLand|NeverLand|60|12|Cache Fly (East)|Runway 09|9|0
-BB-211|ATR 72|BlackBox|Haboot|Suood|70|10|Syntax Sector (West)|Runway 17|9|0
-BB-940|MedEvac-1|BlackBox|TownsWill|NullVoid|4|8|Control Tower|Runway 12|9|0
-NA-640|C-130|NullAir|Hostile|Restricted Zone|1|99|Alpha Tree (South)|Restricted Zone|1|25
-NA-429|MIG-21|NullAir|Hostile|Restricted Zone|1|99|Alpha Tree (South)|Restricted Zone|1|25
+# MayDay-404 initial active flights (Module 11 - loadFlights)
+# Callsign|Type|Airline|From|To|Passengers|Fuel|CurrentSector|AssignedRunway|Priority|ArrivalTick
+BB-876|Airbus A320neo|BlackBox|BitLand|Alpha City|168|18|Control Tower||9|0
+BB-437|ATR 72|BlackBox|Syntax Town|Cache Port|72|16|Air Segment (North)||9|0
+BB-211|Viking (DHC-8)|BlackBox|Cache Port|BitLand|54|15|Cache Fly (East)||9|0
+BB-940|Hercules (C-130)|BlackBox|Far Ridge|Control Hub|92|20|Holding Pattern Delta||9|0
