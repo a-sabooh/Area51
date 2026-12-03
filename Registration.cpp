@@ -11,6 +11,50 @@
 
 using namespace std;
 
+// ------------------------------------------------------------
+// True for a line the loaders must skip without a message:
+// a comment ("# ..." or "// ...") or the header row, recognised by
+// its first field ("Callsign" / "EmployeeID", any letter case).
+// ------------------------------------------------------------
+static bool isCommentLine(const string& line)
+{
+    if (line.length() > 0 && line[0] == '#')
+    {
+        return true;
+    }
+    if (line.length() > 1 && line[0] == '/' && line[1] == '/')
+    {
+        return true;
+    }
+    return false;
+}
+
+static bool sameTextIgnoreCase(const string& a, const string& b)
+{
+    if (a.length() != b.length())
+    {
+        return false;
+    }
+    for (int i = 0; i < (int)a.length(); i++)
+    {
+        char x = a[i];
+        char y = b[i];
+        if (x >= 'A' && x <= 'Z')
+        {
+            x = (char)(x - 'A' + 'a');
+        }
+        if (y >= 'A' && y <= 'Z')
+        {
+            y = (char)(y - 'A' + 'a');
+        }
+        if (x != y)
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
 Registration::Registration()
 {
     head        = NULL;
@@ -310,7 +354,7 @@ void Registration::displayCrewFor(const string& callsign)
 
 // ------------------------------------------------------------
 // loadFlights: reads flights.txt
-// Format (first line is a header):
+// Format (the header row and lines starting with # are skipped):
 //   Callsign|Type|Airline|From|To|Passengers|Fuel|CurrentSector|
 //   AssignedRunway|Priority|ArrivalTick
 // Bad lines are skipped with a message; the rest still load.
@@ -332,15 +376,15 @@ bool Registration::loadFlights(const string& filename)
     {
         lineNumber++;
         line = trimText(line);
-        if (line.length() == 0)
+        if (line.length() == 0 || isCommentLine(line))
         {
-            continue;                               // blank line
+            continue;                               // blank line or comment
         }
 
         string fields[11];
         int found = splitFields(line, '|', fields, 11);
 
-        if (fields[0] == "Callsign")
+        if (sameTextIgnoreCase(fields[0], "Callsign"))
         {
             continue;                               // header line
         }
@@ -397,7 +441,9 @@ bool Registration::loadFlights(const string& filename)
 
 // ------------------------------------------------------------
 // loadCrew: reads crew.txt
-// Format (first line is a header): EmployeeID|Name|Role|AssignedCallsign
+// Format (header row and # comments skipped): EmployeeID|Name|Role|AssignedCallsign
+// The same EmployeeID may appear more than once (the sample file has
+// EBB91 twice), so the ID is NOT used as a unique key.
 // ------------------------------------------------------------
 bool Registration::loadCrew(const string& filename)
 {
@@ -416,15 +462,15 @@ bool Registration::loadCrew(const string& filename)
     {
         lineNumber++;
         line = trimText(line);
-        if (line.length() == 0)
+        if (line.length() == 0 || isCommentLine(line))
         {
-            continue;
+            continue;                               // blank line or comment
         }
 
         string fields[4];
         int found = splitFields(line, '|', fields, 4);
 
-        if (fields[0] == "EmployeeID")
+        if (sameTextIgnoreCase(fields[0], "EmployeeID"))
         {
             continue;                               // header line
         }
