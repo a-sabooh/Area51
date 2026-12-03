@@ -15,11 +15,15 @@ using namespace std;
 // Agree on this value with the team (or move it to Types.h).
 const int PEN_MEDICAL_CASUALTY = -20;
 
-// Emergency flights (fuel/medical/weather/mechanical) that land on
-// Runway 04 or 17 lose credibility (manual section 6.3 / 7.2).
-static bool isBadEmergencyRunway(const string& runway)
+// The runway is stored as "04" by the Game Loop but as "Runway 04" by
+// some callers; print it as "Runway 04" either way.
+static string runwayLabel(const string& runway)
 {
-    return (runway.find("04") != string::npos || runway.find("17") != string::npos);
+    if (runway.find("Runway") == 0 || runway.find("runway") == 0)
+    {
+        return runway;
+    }
+    return "Runway " + runway;
 }
 
 FlightManager::FlightManager()
@@ -314,7 +318,10 @@ void FlightManager::crashFlight(Flight* f, const string& reason, EventList& out)
 }
 
 // ------------------------------------------------------------
-// landOnArrival: a CLEARED flight finished its trip
+// landOnArrival: a CLEARED flight finished its trip.
+// The emergency-on-runway-04/17 penalty is NOT added here: the Game
+// Loop (GameUI::applyClearance) already takes it when the flight is
+// cleared, so adding it again here charged the player twice.
 // ------------------------------------------------------------
 void FlightManager::landOnArrival(Flight* f, int travelTime, EventList& out)
 {
@@ -324,19 +331,11 @@ void FlightManager::landOnArrival(Flight* f, int travelTime, EventList& out)
         unit = "tick";
     }
     cout << "  " << f->callsign << " traversed " << f->currentSector << " -> "
-         << f->assignedRunway << " (" << travelTime << " " << unit << "). LANDED." << endl;
+         << runwayLabel(f->assignedRunway) << " (" << travelTime << " " << unit << "). LANDED." << endl;
 
     f->status = STATUS_LANDED;
     addEvent(out, EVT_FLIGHT_LANDED, f->callsign,
              f->callsign + " landed safely.", CRED_LAND, false);
-
-    bool emergency = (f->priorityLevel >= PRI_FUEL && f->priorityLevel <= PRI_MECHANICAL);
-    if (emergency && isBadEmergencyRunway(f->assignedRunway))
-    {
-        addEvent(out, EVT_NONE, f->callsign,
-                 f->callsign + ": emergency landing on a non-emergency runway.",
-                 PEN_BAD_RUNWAY, false);
-    }
 }
 
 // ------------------------------------------------------------
