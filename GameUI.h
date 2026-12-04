@@ -29,7 +29,7 @@ private:
     LeaderBoard  board;
     GameRules    rules;
     ScenarioData scenario;
-    bool         scenarioReleased[100];
+    bool         scenarioReleased[MAX_SCENARIO_EVENTS];
     std::string  menuText;               // cached gamemenu.txt
     bool         inputClosed;            // stdin hit EOF
 
