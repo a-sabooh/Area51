@@ -2,7 +2,7 @@
 // GameUI.cpp  -  Module 10, UI + game-flow half (Member 2)
 // ============================================================
 #include "GameUI.h"
-#include "Interfaces.h"        // facades of Member 1 and Member 3
+#include "Interfaces.h"  // facades of Member 1 and Member 3
 #include <iostream>
 #include <fstream>
 #include <iomanip>
@@ -33,7 +33,7 @@ std::string toUpperText(const std::string& s) {
 
 // Exception-free integer parser: optional sign + up to 9 digits.
 bool parseIntText(const std::string& text, int& value) {
-    std::string s = GameIUtrimText(text);
+    std::string s = trimText(text);
     if (s.empty()) return false;
     size_t i = 0;
     bool negative = false;
@@ -105,6 +105,49 @@ public:
     Flight* findByCallsign(const std::string& callsign) { return manager->findFlight(callsign); }
 };
 
+// Random sector for a scenario event that names no sector (war hostiles,
+// missing flights). Runways, the Control Tower and the Restricted Zone
+// are left out. Returns "" only if the graph has no such sector at all.
+std::string pickRandomSector(SpaceGraph* graph) {
+    if (graph == 0) {
+        return "";
+    }
+    int total = graph->getSectorCount();
+    int tower = graph->indexOf("Control Tower");
+    int zone  = graph->indexOf("Restricted Zone");
+    int choices[MAX_SECTORS];
+    int count = 0;
+    for (int i = 0; i < total && count < MAX_SECTORS; i++) {
+        if (!graph->isRunway(i) && i != tower && i != zone) {
+            choices[count] = i;
+            count++;
+        }
+    }
+    if (count == 0) {
+        return graph->nameOf(0);
+    }
+    return graph->nameOf(choices[randomBetween(0, count - 1)]);
+}
+
+// Random flight that is on radar and still waiting (ACTIVE, not already
+// hijacked or in a threat state). NULL if there is none.
+Flight* pickWaitingFlight(FlightManager* manager) {
+    Flight* list[256];
+    Flight* waiting[256];
+    int n = manager->getActiveFlights(list, 256);
+    int count = 0;
+    for (int i = 0; i < n; i++) {
+        if (list[i]->status == STATUS_ACTIVE && list[i]->priorityLevel >= PRI_FUEL) {
+            waiting[count] = list[i];
+            count++;
+        }
+    }
+    if (count == 0) {
+        return 0;
+    }
+    return waiting[randomBetween(0, count - 1)];
+}
+
 // Fallback menu if gamemenu.txt is missing or corrupt.
 const char* DEFAULT_MENU =
 "======================= MayDay-404 ===============================\n"
@@ -134,10 +177,11 @@ GameUI::GameUI()
       tick(0), actionsLeft(ACTIONS_PER_TURN), credibility(START_CREDIBILITY), lastSpawnTick(0),
       flightsLanded(0), emergenciesResolved(0), crashes(0), hijacks(0), breaches(0),
       missingFound(0), warCountered(0), gameOver(false), playerWon(false), showFull(true) {
-    rules.maxTicks = MAX_TICKS;
-    rules.startCredibility = START_CREDIBILITY;
+    setDefaultRules(rules);
     scenario.count = 0;
-    for (int i = 0; i < 100; i++) scenarioReleased[i] = false;
+    for (int i = 0; i < MAX_SCENARIO_EVENTS; i++) {
+        scenarioReleased[i] = false;
+    }
 }
 
 GameUI::~GameUI() {
@@ -168,7 +212,7 @@ std::string GameUI::readLine(const std::string& prompt) {
         inputClosed = true;
         return "";
     }
-    return GameIUtrimText(line);
+    return trimText(line);
 }
 
 std::string GameUI::askCallsign() {
@@ -255,20 +299,44 @@ void GameUI::showAbout() {
 void GameUI::showRules() {
     GameRules r;
     bool ok = board.loadRules("rules.txt", r);
+
+    // "Crash_OR_Hijack" -> "Crash OR Hijack"
+    std::string lose = r.loseCondition;
+    for (size_t i = 0; i < lose.length(); i++) {
+        if (lose[i] == '_') {
+            lose[i] = ' ';
+        }
+    }
+
     cout << "\n+====================== RULES ===========================+" << endl;
-    if (!ok) cout << "[ATC Error] rules.txt missing or corrupt - default rules are used." << endl;
-    cout << "  Maximum ticks      : " << r.maxTicks << "  (1 tick = 30 simulated seconds)" << endl;
-    cout << "  Starting credibility: " << r.startCredibility << "  (cap " << MAX_CREDIBILITY << ")" << endl;
-    cout << "  Actions per turn   : " << ACTIONS_PER_TURN << endl;
-    cout << "  WIN  : survive all ticks with no crash, hijack, cyber breach or war failure." << endl;
-    cout << "  LOSE : any crash, hijack, cyber breach, war failure, or credibility reaching 0." << endl;
-    cout << "  Wrong command: " << PEN_WRONG_COMMAND << " credibility (" << PEN_WRONG_COMMAND * 2
-         << " while the tower is degraded)." << endl;
-    cout << "  Gains: land +" << CRED_LAND << ", hijack +" << CRED_HIJACK_COUNTER
-         << ", cyber +" << CRED_CYBER_COUNTER << ", war +" << CRED_WAR_COUNTER
-         << ", missing found +" << CRED_MISSING_FOUND << endl;
-    cout << "  Penalties: crash " << PEN_CRASH << ", failed hijack " << PEN_HIJACK_FAIL
-         << ", failed cyber " << PEN_CYBER_FAIL << ", emergency on rwy 04/17 " << PEN_BAD_RUNWAY << endl;
+    if (!ok) {
+        cout << "[ATC Error] rules.txt missing or corrupt - default rules are used." << endl;
+    }
+    cout << "  Max Ticks            : " << r.maxTicks << "  (1 tick = 30 simulated seconds)" << endl;
+    cout << "  Starting Credibility : " << r.startCredibility << "  (cap " << MAX_CREDIBILITY << ")" << endl;
+    cout << "  Actions per turn     : " << ACTIONS_PER_TURN << endl;
+    cout << "  Win Condition        : " << r.winCondition << endl;
+    cout << "  Lose Condition       : " << lose << endl;
+    cout << "  Penalties : wrong command -" << r.wrongCommandPenalty
+         << " (x2 while the tower is degraded), failed hijack -" << r.failedHijackPenalty
+         << ", failed cyber -" << r.failedCyberPenalty << "," << endl;
+    cout << "              emergency on a non-emergency runway -" << r.badRunwayPenalty
+         << ", crash -" << r.crashPenalty << endl;
+    cout << "  Gains     : safe landing +" << r.landingGain << ", hijack countered +" << r.hijackGain
+         << ", cyber countered +" << r.cyberGain << "," << endl;
+    cout << "              war countered +" << r.warGain << ", missing flight found +" << r.missingGain << endl;
+
+    // The engine applies the credibility values from Types.h. Say so if
+    // rules.txt was edited to different numbers.
+    bool differs = r.wrongCommandPenalty != -PEN_WRONG_COMMAND || r.failedHijackPenalty != -PEN_HIJACK_FAIL ||
+                   r.failedCyberPenalty != -PEN_CYBER_FAIL || r.badRunwayPenalty != -PEN_BAD_RUNWAY ||
+                   r.crashPenalty != -PEN_CRASH || r.hijackGain != CRED_HIJACK_COUNTER ||
+                   r.cyberGain != CRED_CYBER_COUNTER || r.warGain != CRED_WAR_COUNTER ||
+                   r.missingGain != CRED_MISSING_FOUND || r.landingGain != CRED_LAND;
+    if (differs) {
+        cout << "  Note: only Max Ticks and Starting Credibility are taken from rules.txt;" << endl;
+        cout << "        the other values in play are the built-in ones from Types.h." << endl;
+    }
     cout << "+========================================================+" << endl;
 }
 
@@ -367,24 +435,60 @@ bool GameUI::createComponents() {
 // and aircraft types between events, and fills in missing actor names.
 void GameUI::randomizeScenario() {
     int n = scenario.count;
+    int jitter[MAX_SCENARIO_EVENTS];
+    for (int i = 0; i < n; i++) {
+        jitter[i] = randomBetween(-1, 1);
+    }
+
+    // 0. The manual's scenario.txt gives no sector for war hostiles and
+    //    missing flights, so pick one here. War events scheduled on the
+    //    same tick share one sector (a furball) and one jitter value.
+    for (int i = 0; i < n; i++) {
+        ScenarioEvent& e = scenario.events[i];
+        if (e.priorityLevel == PRI_WAR) {
+            for (int j = 0; j < i; j++) {
+                if (scenario.events[j].priorityLevel == PRI_WAR && scenario.events[j].tick == e.tick) {
+                    jitter[i] = jitter[j];
+                    if (e.sector.empty()) {
+                        e.sector = scenario.events[j].sector;
+                    }
+                    break;
+                }
+            }
+        }
+        if ((e.priorityLevel == PRI_WAR || e.priorityLevel == PRI_MISSING) && e.sector.empty()) {
+            e.sector = pickRandomSector(graph);
+        }
+    }
 
     // 1. jitter each spawn tick by -1..+1
     for (int i = 0; i < n; i++) {
-        int t = scenario.events[i].tick + randomBetween(-1, 1);
-        if (t < 0) t = 0;
-        if (t >= rules.maxTicks) t = rules.maxTicks - 1;
+        int t = scenario.events[i].tick + jitter[i];
+        if (t < 0) {
+            t = 0;
+        }
+        if (t >= rules.maxTicks) {
+            t = rules.maxTicks - 1;
+        }
         scenario.events[i].tick = t;
     }
     // 2. fill missing threat actors from Table 5
     for (int i = 0; i < n; i++) {
         ScenarioEvent& e = scenario.events[i];
-        if (!e.threatActor.empty()) continue;
-        if (e.priorityLevel == PRI_HIJACK) e.threatActor = HIJACKERS[randomBetween(0, 2)];
-        else if (e.priorityLevel == PRI_CYBER) e.threatActor = CYBER_GROUPS[randomBetween(0, 2)];
+        if (!e.threatActor.empty()) {
+            continue;
+        }
+        if (e.priorityLevel == PRI_HIJACK) {
+            e.threatActor = HIJACKERS[randomBetween(0, 2)];
+        } else if (e.priorityLevel == PRI_CYBER) {
+            e.threatActor = CYBER_GROUPS[randomBetween(0, 2)];
+        }
     }
     // 3. shuffle threat actors between events of the same priority
     for (int i = 0; i < n; i++) {
-        if (scenario.events[i].priorityLevel != PRI_HIJACK && scenario.events[i].priorityLevel != PRI_CYBER) continue;
+        if (scenario.events[i].priorityLevel != PRI_HIJACK && scenario.events[i].priorityLevel != PRI_CYBER) {
+            continue;
+        }
         int j = randomBetween(0, n - 1);
         if (scenario.events[j].priorityLevel == scenario.events[i].priorityLevel) {
             std::string tmp = scenario.events[i].threatActor;
@@ -394,7 +498,9 @@ void GameUI::randomizeScenario() {
     }
     // 4. shuffle aircraft types between normal arrivals
     for (int i = 0; i < n; i++) {
-        if (scenario.events[i].priorityLevel != PRI_NORMAL) continue;
+        if (scenario.events[i].priorityLevel != PRI_NORMAL) {
+            continue;
+        }
         int j = randomBetween(0, n - 1);
         if (scenario.events[j].priorityLevel == PRI_NORMAL) {
             std::string tmp = scenario.events[i].aircraftType;
@@ -412,7 +518,9 @@ void GameUI::randomizeScenario() {
         }
         scenario.events[j + 1] = key;
     }
-    for (int i = 0; i < 100; i++) scenarioReleased[i] = false;
+    for (int i = 0; i < MAX_SCENARIO_EVENTS; i++) {
+        scenarioReleased[i] = false;
+    }
 }
 
 // Flights loaded from flights.txt go straight into the queue / heap.
@@ -427,8 +535,9 @@ void GameUI::newGame() {
     if (!askCroName()) return;
 
     // rules.txt (defaults if missing/corrupt)
-    if (!board.loadRules("rules.txt", rules))
+    if (!board.loadRules("rules.txt", rules)) {
         cout << "[ATC Error] rules.txt missing or corrupt - using default rules." << endl;
+    }
     // scenario.txt
     if (!board.loadScenario("scenario.txt", scenario)) {
         cout << "[ATC Error] scenario.txt could not be loaded. Cannot start a game." << endl;
@@ -751,12 +860,51 @@ void GameUI::announceEvent(const ScenarioEvent& e) {
 //  hijack                -> flight registered (if new) + ThreatManager
 //  fuel..normal          -> registered flight + queue (priority 9) or heap
 void GameUI::spawnEvent(ScenarioEvent e) {
+    bool threatOnly = (e.priorityLevel == PRI_WAR || e.priorityLevel == PRI_CYBER ||
+                       e.priorityLevel == PRI_MISSING);
+
+    // The manual's scenario.txt (Tick|EventType|Target) names a flight but
+    // no sector. Use the flight's own sector; if that flight has already
+    // landed, map the event onto a random flight that is still waiting.
+    if (!threatOnly && e.sector.empty()) {
+        Flight* target = flights->findFlight(e.callsign);
+        if (target == 0) {
+            Flight* other = pickWaitingFlight(flights);
+            if (other != 0) {
+                cout << "[Scenario] " << e.callsign << " is no longer in the airspace - "
+                     << priorityName(e.priorityLevel) << " event mapped onto "
+                     << other->callsign << "." << endl;
+                e.callsign = other->callsign;
+                target = other;
+            }
+        }
+        if (target != 0) {
+            e.sector = target->currentSector;
+        } else {
+            e.sector = pickRandomSector(graph);     // brand-new flight
+            cout << "[Scenario] No flight is waiting - " << e.callsign
+                 << " enters the airspace over " << e.sector << "." << endl;
+        }
+    }
+    if (threatOnly && e.sector.empty()) {
+        e.sector = pickRandomSector(graph);
+    }
+
     if (e.aircraftType.empty()) {
-        e.aircraftType = (e.priorityLevel == PRI_MEDICAL) ? "MedEvac-1" : AIRCRAFT_POOL[randomBetween(0, AIRCRAFT_POOL_SIZE - 1)];
+        if (e.priorityLevel == PRI_MEDICAL) {
+            e.aircraftType = "MedEvac-1";
+        } else {
+            e.aircraftType = AIRCRAFT_POOL[randomBetween(0, AIRCRAFT_POOL_SIZE - 1)];
+        }
     }
     if (e.threatActor.empty()) {
-        if (e.priorityLevel == PRI_HIJACK) e.threatActor = HIJACKERS[randomBetween(0, 2)];
-        else if (e.priorityLevel == PRI_CYBER) e.threatActor = CYBER_GROUPS[randomBetween(0, 2)];
+        if (e.priorityLevel == PRI_HIJACK) {
+            e.threatActor = HIJACKERS[randomBetween(0, 2)];
+        } else if (e.priorityLevel == PRI_CYBER) {
+            e.threatActor = CYBER_GROUPS[randomBetween(0, 2)];
+        } else if (e.priorityLevel == PRI_WAR) {
+            e.threatActor = "NullAir";              // the hostile air force (manual)
+        }
     }
     // the sector must exist in the graph
     std::string sector = resolveSector(e.sector);
@@ -771,7 +919,9 @@ void GameUI::spawnEvent(ScenarioEvent e) {
     // missing events, so only the ordinary arrivals are announced here.
     bool isThreat = (e.priorityLevel == PRI_WAR || e.priorityLevel == PRI_HIJACK ||
                      e.priorityLevel == PRI_CYBER || e.priorityLevel == PRI_MISSING);
-    if (!isThreat) announceEvent(e);
+    if (!isThreat) {
+        announceEvent(e);
+    }
 
     if (e.priorityLevel == PRI_WAR || e.priorityLevel == PRI_CYBER || e.priorityLevel == PRI_MISSING) {
         threats->spawnThreat(e, tick);
@@ -780,8 +930,11 @@ void GameUI::spawnEvent(ScenarioEvent e) {
 
     Flight* existing = flights->findFlight(e.callsign);
     if (e.priorityLevel == PRI_HIJACK) {
-        if (existing == 0) existing = buildAndRegister(e);
-        else existing->priorityLevel = PRI_HIJACK;      // an existing flight gets hijacked
+        if (existing == 0) {
+            existing = buildAndRegister(e);
+        } else {
+            existing->priorityLevel = PRI_HIJACK;       // an existing flight gets hijacked
+        }
         threats->spawnThreat(e, tick);
         return;
     }
@@ -793,8 +946,11 @@ void GameUI::spawnEvent(ScenarioEvent e) {
         return;
     }
     Flight* created = buildAndRegister(e);
-    if (created != 0) landing->dispatch(created);
-    else cout << "[ATC Error] Could not register " << e.callsign << "." << endl;
+    if (created != 0) {
+        landing->dispatch(created);
+    } else {
+        cout << "[ATC Error] Could not register " << e.callsign << "." << endl;
+    }
 }
 
 // Removes a flight from the pending queue/heap and (optionally) from
