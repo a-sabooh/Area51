@@ -8,7 +8,7 @@
 #ifndef TYPES_H
 #define TYPES_H
 
-#include <string>   // TODO: confirm with instructor that std::string is allowed
+#include <string>
 
 // ---------------- Game constants ----------------
 const int MAX_TICKS = 30;
@@ -26,6 +26,8 @@ const int CRED_HIJACK_COUNTER = 20;
 const int CRED_CYBER_COUNTER = 15;
 const int CRED_WAR_COUNTER = 30;
 const int CRED_MISSING_FOUND = 20;
+// Penalties are NEGATIVE: always ADD them (credibility += PEN_CRASH),
+// never subtract them.
 const int PEN_WRONG_COMMAND = -5;    // -10 when tower is degraded
 const int PEN_HIJACK_FAIL = -20;
 const int PEN_CYBER_FAIL = -15;
