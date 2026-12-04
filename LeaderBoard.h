@@ -9,17 +9,36 @@
 #include <string>
 #include "Types.h"
 
+const int MAX_SCENARIO_EVENTS = 100;
+
 // Filled by LeaderBoard::loadScenario
 struct ScenarioData {
-    ScenarioEvent events[100];
+    ScenarioEvent events[MAX_SCENARIO_EVENTS];
     int           count;
 };
 
-// Filled from rules.txt (defaults are used if the file is missing/corrupt)
+// Filled from rules.txt (defaults are used if the file is missing/corrupt).
+// Penalties and gains are stored the way rules.txt writes them:
+// as POSITIVE numbers ("Crash Penalty = 50").
 struct GameRules {
     int maxTicks;
     int startCredibility;
+    int wrongCommandPenalty;
+    int failedHijackPenalty;
+    int failedCyberPenalty;
+    int badRunwayPenalty;
+    int crashPenalty;
+    int hijackGain;
+    int cyberGain;
+    int warGain;
+    int missingGain;
+    int landingGain;
+    std::string winCondition;
+    std::string loseCondition;
 };
+
+// Fills every field of r with the built-in values (Types.h).
+void setDefaultRules(GameRules& r);
 
 class LeaderBoard {
 private:
@@ -39,9 +58,13 @@ private:
     std::string leaderboardFile;
 
     static std::string trim(const std::string& s);
+    static std::string toLower(const std::string& s);
+    static std::string keyOf(const std::string& s);     // lower case, letters/digits only
     static bool        parseInt(const std::string& s, int& value);
     static int         splitFields(const std::string& line, char delimiter,
                                    std::string* fields, int maxFields);
+    static int         eventPriority(const std::string& word);   // "Hijack" -> 2, -1 if unknown
+    static std::string twoDigits(int n);
     static std::string currentDate();
     static bool        ranksHigher(const LeaderEntry& a, const LeaderEntry& b);
     static void        sortEntries(LeaderEntry* entries, int count);
